@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 
 #ifndef _WIN32
+#include <stdio.h>
 #include <unistd.h>
 #include <limits.h>
 #if defined(__APPLE__) || defined(__DragonFly__) \
@@ -194,6 +195,30 @@ BOOL CProcessAffinity::Get()
 UInt32 GetNumberOfProcessors()
 {
   #ifndef Z7_ST
+  /* BENCHME_SYSFS_CPUS */
+  #if defined(__linux__) && (defined(__arm__) || defined(__aarch64__))
+  if (FILE *f = fopen("/sys/devices/system/cpu/present", "r"))
+  {
+    unsigned first, last, num = 0;
+    while (fscanf(f, "%u", &first) == 1)
+    {
+      last = first;
+      int c = fgetc(f);
+      if (c == '-')
+      {
+        if (fscanf(f, "%u", &last) != 1)
+          break;
+        c = fgetc(f);
+      }
+      num += last - first + 1;
+      if (c != ',')
+        break;
+    }
+    fclose(f);
+    if (num)
+      return num;
+  }
+  #endif
   long n = sysconf(_SC_NPROCESSORS_CONF);  // The number of processors configured
   if (n < 1)
     n = 1;
